@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Project Management Copilot</title>
+  <style>
+    /* ── Reset & Variables ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --card: #222538;
+      --border: #2e3350;
+      --accent: #5b7ffd;
+      --accent2: #7c5bfd;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --orange: #f97316;
+      --text: #e2e8f0;
+      --muted: #8892b0;
+      --radius: 12px;
+      --shadow: 0 4px 24px rgba(0,0,0,.4);
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+    /* ── Layout ── */
+    .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+    nav { background: var(--surface); border-right: 1px solid var(--border); padding: 0; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    main { padding: 28px 32px; overflow-y: auto; }
+
+    /* ── Sidebar ── */
+    .nav-logo { padding: 24px 20px 16px; border-bottom: 1px solid var(--border); }
+    .nav-logo .logo-icon { font-size: 28px; display: block; }
+    .nav-logo h2 { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.3; margin-top: 8px; }
+    .nav-logo span { font-size: 11px; color: var(--muted); }
+    .nav-section { padding: 12px 12px 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 20px; cursor: pointer; border-left: 3px solid transparent; font-size: 14px; color: var(--muted); transition: all .15s; text-decoration: none; }
+    .nav-item:hover { background: rgba(91,127,253,.08); color: var(--text); border-left-color: var(--accent); }
+    .nav-item.active { background: rgba(91,127,253,.12); color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+    .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+    .nav-badge { margin-left: auto; background: var(--red); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 20px; }
+
+    /* ── Tabs / Pages ── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── Top bar ── */
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; gap: 16px; flex-wrap: wrap; }
+    .topbar h1 { font-size: 22px; font-weight: 700; }
+    .topbar p { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: all .15s; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #4a6ef0; }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: var(--card); }
+    .btn-danger { background: var(--red); color: #fff; }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+    /* ── Cards & Grids ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+    @media(max-width:1100px){ .grid-4{grid-template-columns:repeat(2,1fr)} .grid-3{grid-template-columns:repeat(2,1fr)} }
+    @media(max-width:800px){ .grid-2,.grid-3,.grid-4{grid-template-columns:1fr} .layout{grid-template-columns:1fr} nav{display:none} }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .card h3 { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .card .sub { font-size: 12px; color: var(--muted); }
+    .stat-value { font-size: 32px; font-weight: 800; margin: 8px 0 4px; }
+    .stat-delta { font-size: 12px; color: var(--green); }
+    .stat-delta.neg { color: var(--red); }
+
+    /* ── Badge / Tag ── */
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .badge-critical { background: rgba(239,68,68,.18); color: var(--red); }
+    .badge-high { background: rgba(249,115,22,.18); color: var(--orange); }
+    .badge-medium { background: rgba(245,158,11,.18); color: var(--yellow); }
+    .badge-low { background: rgba(34,197,94,.18); color: var(--green); }
+    .badge-positive { background: rgba(34,197,94,.18); color: var(--green); }
+    .badge-negative { background: rgba(239,68,68,.18); color: var(--red); }
+    .badge-neutral { background: rgba(136,146,176,.15); color: var(--muted); }
+
+    /* ── Tables ── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom: 1px solid var(--border); }
+    td { padding: 11px 12px; border-bottom: 1px solid rgba(46,51,80,.5); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(91,127,253,.04); }
+
+    /* ── Section header ── */
+    .section-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+    .section-title .icon { font-size: 20px; }
+    .section-title small { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+    .divider { height: 1px; background: var(--border); margin: 24px 0; }
+
+    /* ── Alerts ── */
+    .alert-list { display: flex; flex-direction: column; gap: 10px; }
+    .alert-item { display: flex; gap: 14px; padding: 14px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; border-left: 4px solid; }
+    .alert-item.critical { border-left-color: var(--red); }
+    .alert-item.high { border-left-color: var(--orange); }
+    .alert-item.medium { border-left-color: var(--yellow); }
+    .alert-item.low { border-left-color: var(--green); }
+    .alert-icon { font-size: 20px; flex-shrink: 0; padding-top: 1px; }
+    .alert-title { font-size: 14px; font-weight: 600; }
+    .alert-msg { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+    .alert-action { font-size: 12px; color: var(--accent); margin-top: 6px; }
+
+    /* ── Risk Heat Map ── */
+    .heatmap-grid { display: grid; grid-template-columns: 32px repeat(5,1fr); grid-template-rows: repeat(5,52px) 32px; gap: 3px; user-select: none; }
+    .hm-cell { border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; cursor: default; transition: filter .15s; }
+    .hm-cell:hover { filter: brightness(1.2); }
+    .hm-label { display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--muted); font-weight: 600; }
+    .hm-dot { width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #111; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; margin: 1px; flex-shrink: 0; }
+    .hm-cell-wrap { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; justify-content: center; }
+
+    /* ── WBS Tree ── */
+    .wbs-tree { font-size: 13px; }
+    .wbs-node { padding: 7px 10px; border-radius: 8px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 8px; }
+    .wbs-node.level-0 { background: rgba(91,127,253,.15); border-left: 3px solid var(--accent); font-weight: 700; }
+    .wbs-node.level-1 { background: rgba(91,127,253,.07); border-left: 3px solid var(--accent2); margin-left: 20px; font-weight: 600; }
+    .wbs-node.level-2 { background: rgba(46,51,80,.4); border-left: 3px solid var(--border); margin-left: 44px; color: var(--muted); }
+    .wbs-id { font-size: 11px; color: var(--muted); min-width: 36px; padding-top: 1px; }
+    .wbs-effort { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+    /* ── Scope statement ── */
+    .scope-section { margin-bottom: 18px; }
+    .scope-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-bottom: 6px; }
+    .scope-text { font-size: 13px; line-height: 1.7; color: var(--text); }
+    .scope-list { list-style: none; padding: 0; }
+    .scope-list li { padding: 5px 0 5px 16px; position: relative; font-size: 13px; line-height: 1.6; }
+    .scope-list li::before { content: '▸'; position: absolute; left: 0; color: var(--accent); font-size: 10px; top: 7px; }
+
+    /* ── Recommendations ── */
+    .rec-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
+    .rec-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+    .rec-number { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .rec-title { font-size: 14px; font-weight: 600; line-height: 1.4; }
+    .rec-priority { margin-left: auto; }
+    .rec-section { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .rec-body { font-size: 13px; line-height: 1.6; }
+    .rec-meta { display: flex; gap: 20px; margin-top: 12px; flex-wrap: wrap; }
+    .rec-meta-item { font-size: 12px; color: var(--muted); }
+    .rec-meta-item strong { color: var(--text); }
+    .confidence-bar { display: inline-block; width: 80px; height: 6px; background: var(--border); border-radius: 3px; vertical-align: middle; margin-left: 6px; }
+    .confidence-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--green)); }
+
+    /* ── Stakeholder cards ── */
+    .stakeholder-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    .stakeholder-name { font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+    .stakeholder-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .stakeholder-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+    .stakeholder-row .label { color: var(--muted); }
+    .sentiment-bar { height: 8px; background: var(--border); border-radius: 4px; margin-top: 8px; overflow: hidden; }
+    .sentiment-fill { height: 100%; border-radius: 4px; }
+
+    /* ── Input panel ── */
+    .input-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 28px; }
+    .input-panel h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    input, select, textarea { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: 13px; font-family: inherit; transition: border-color .15s; outline: none; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 110px; }
+    .doc-entry { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 10px; }
+    .doc-entry .doc-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .doc-entry .doc-title { font-size: 13px; font-weight: 600; }
+    .remove-doc { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 2px; }
+    .remove-doc:hover { color: var(--red); }
+
+    /* ── Scenarios ── */
+    .scenario-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
+    .scenario-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+    .scenario-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .scenario-bar-item label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; text-transform: uppercase; font-weight: 700; letter-spacing: .06em; }
+    .bar-track { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; }
+
+    /* ── Knowledge results ── */
+    .knowledge-result { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+    .knowledge-result .kr-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .kr-score { background: rgba(91,127,253,.18); color: var(--accent); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; }
+    .kr-title { font-size: 14px; font-weight: 600; }
+    .kr-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .kr-tags { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .kr-tag { background: rgba(46,51,80,.8); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 20px; }
+
+    /* ── Loading spinner ── */
+    .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-overlay { display: none; align-items: center; justify-content: center; padding: 40px; text-align: center; }
+    .loading-overlay.show { display: flex; flex-direction: column; gap: 16px; }
+    .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
+    .empty-state .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; }
+
+    /* ── Misc ── */
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; background: rgba(91,127,253,.15); color: var(--accent); margin: 2px; }
+    .text-green { color: var(--green); }
+    .text-red { color: var(--red); }
+    .text-yellow { color: var(--yellow); }
+    .text-muted { color: var(--muted); }
+    .mt-4 { margin-top: 4px; } .mt-8 { margin-top: 8px; } .mt-16 { margin-top: 16px; } .mt-24 { margin-top: 24px; }
+    .mb-16 { margin-bottom: 16px; }
+    .toast { position: fixed; bottom: 24px; right: 24px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; font-size: 13px; z-index: 999; box-shadow: var(--shadow); display: none; }
+    .toast.show { display: block; animation: fadeIn .3s; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- Sidebar Navigation -->
+  <nav id="sidebar">
+    <div class="nav-logo">
+      <span class="logo-icon">🤖</span>
+      <h2>AI PM Copilot</h2>
+      <span>Project Intelligence Platform</span>
+    </div>
+    <div class="nav-section">Dashboards</div>
+    <a class="nav-item active" data-page="overview" onclick="showPage('overview')">
+      <span class="icon">📊</span> Project Overview
+    </a>
+    <a class="nav-item" data-page="risks" onclick="showPage('risks')">
+      <span class="icon">⚠️</span> Risk Dashboard
+      <span class="nav-badge" id="risk-badge">0</span>
+    </a>
+    <a class="nav-item" data-page="scope" onclick="showPage('scope')">
+      <span class="icon">📋</span> Scope Management
+    </a>
+    <a class="nav-item" data-page="comms" onclick="showPage('comms')">
+      <span class="icon">💬</span> Communications
+    </a>
+    <div class="nav-section">Intelligence</div>
+    <a class="nav-item" data-page="decisions" onclick="showPage('decisions')">
+      <span class="icon">🧠</span> Decision Support
+    </a>
+    <a class="nav-item" data-page="knowledge" onclick="showPage('knowledge')">
+      <span class="icon">📚</span> Knowledge Base
+    </a>
+    <a class="nav-item" data-page="alerts" onclick="showPage('alerts')">
+      <span class="icon">🔔</span> Alerts
+      <span class="nav-badge" id="alert-badge">0</span>
+    </a>
+    <div class="nav-section">Settings</div>
+    <a class="nav-item" data-page="analyze" onclick="showPage('analyze')">
+      <span class="icon">⚡</span> Analyze Project
+    </a>
+  </nav>
+
+  <!-- Main Content -->
+  <main>
+
+    <!-- ════════════════════ OVERVIEW PAGE ════════════════════ -->
+    <div class="page active" id="page-overview">
+      <div class="topbar">
+        <div>
+          <h1>Project Overview <span id="ov-project-name" style="color:var(--accent)"></span></h1>
+          <p>AI-generated insights across all project knowledge areas</p>
+        </div>
+        <button class="btn btn-primary" onclick="showPage('analyze')">⚡ Analyze New Project</button>
+      </div>
+
+      <div class="grid-4 mb-16" id="ov-stats">
+        <div class="card"><div class="sub">Documents Analyzed</div><div class="stat-value" id="ov-docs">—</div></div>
+        <div class="card"><div class="sub">Risks Identified</div><div class="stat-value text-yellow" id="ov-risks">—</div></div>
+        <div class="card"><div class="sub">Active Alerts</div><div class="stat-value text-red" id="ov-alerts">—</div></div>
+        <div class="card"><div class="sub">Recommendations</div><div class="stat-value text-green" id="ov-recs">—</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-title"><span class="icon">🎯</span> Project Objectives</div>
+          <ul class="scope-list" id="ov-objectives"><li class="text-muted">Run analysis to populate objectives</li></ul>
+        </div>
+        <div class="card">
+          <div class="section-title"><span class="icon">📦</span> Key Deliverables</div>
+          <ul class="scope-list" id="ov-deliverables"><li class="text-muted">Run analysis to populate deliverables</li></ul>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-title"><span class="icon">⚠️</span> Top Risks</div>
+          <div id="ov-top-risks">
+            <div class="empty-state"><div class="empty-icon">⚠️</div><p>No risks analysed yet</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-title"><span class="icon">🔔</span> Recent Alerts</div>
+          <div id="ov-top-alerts">
+            <div class="empty-state"><div class="empty-icon">🔔</div><p>No alerts yet</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="card">
+        <div class="section-title"><span class="icon">🏁</span> Milestones &amp; Timeline</div>
+        <ul class="scope-list" id="ov-milestones"><li class="text-muted">Run analysis to populate milestones</li></ul>
+      </div>
+    </div>
+
+    <!-- ════════════════════ RISKS PAGE ════════════════════ -->
+    <div class="page" id="page-risks">
+      <div class="topbar">
+        <div>
+          <h1>Risk Dashboard</h1>
+          <p>Ranked risk register, heat map, and mitigation strategies</p>
+        </div>
+      </div>
+
+      <div class="grid-2 mb-16">
+        <div class="card">
+          <div class="section-title"><span class="icon">🌡️</span> Risk Heat Map</div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:12px;">Y-axis: Impact (0=Low→4=Critical) &nbsp;|&nbsp; X-axis: Probability (0=Low→4=Almost Certain)</div>
+          <div class="heatmap-grid" id="heatmap-grid"></div>
+          <div id="heatmap-legend" style="margin-top:10px;font-size:11px;color:var(--muted)"></div>
+        </div>
+        <div class="card">
+          <div class="section-title"><span class="icon">📊</span> Risk Summary</div>
+          <div class="grid-2" id="risk-summary-counts" style="margin-bottom:16px"></div>
+          <div class="section-title" style="font-size:14px"><span class="icon">📋</span> Risk Levels</div>
+          <div id="risk-level-bars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span class="icon">📋</span> Risk Register</div>
+        <div class="table-wrap">
+          <table id="risk-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Risk ID</th><th>Category</th><th>Description</th>
+                <th>Probability</th><th>Impact</th><th>Severity</th><th>Level</th><th>Mitigation</th>
+              </tr>
+            </thead>
+            <tbody id="risk-table-body">
+              <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:32px">Run analysis to populate risk register</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════ SCOPE PAGE ════════════════════ -->
+    <div class="page" id="page-scope">
+      <div class="topbar">
+        <div>
+          <h1>Scope Management</h1>
+          <p>Scope statement, WBS and scope change detection</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-title"><span class="icon">📝</span> Scope Statement</div>
+          <div id="scope-statement-content">
+            <div class="empty-state"><div class="empty-icon">📝</div><p>Run analysis to generate scope statement</p></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-title"><span class="icon">🚦</span> Scope Change Signals</div>
+          <div id="scope-changes">
+            <div class="empty-state"><div class="empty-icon">🚦</div><p>No scope change signals detected</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="card">
+        <div class="section-title"><span class="icon">🌲</span> Work Breakdown Structure</div>
+        <div id="wbs-content">
+          <div class="empty-state"><div class="empty-icon">🌲</div><p>Run analysis to generate WBS</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════ COMMUNICATIONS PAGE ════════════════════ -->
+    <div class="page" id="page-comms">
+      <div class="topbar">
+        <div>
+          <h1>Communication &amp; Stakeholders</h1>
+          <p>Sentiment analysis, signals and engagement monitoring</p>
+        </div>
+      </div>
+
+      <div class="card mb-16">
+        <div class="section-title"><span class="icon">📡</span> Communication Signals</div>
+        <div id="comm-signals">
+          <div class="empty-state"><div class="empty-icon">📡</div><p>No signals detected yet</p></div>
+        </div>
+      </div>
+
+      <div class="section-title"><span class="icon">👥</span> Stakeholder Insights</div>
+      <div class="grid-3" id="stakeholder-cards">
+        <div class="card">
+          <div class="empty-state"><div class="empty-icon">👥</div><p>Run analysis to see stakeholder insights</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════ DECISIONS PAGE ════════════════════ -->
+    <div class="page" id="page-decisions">
+      <div class="topbar">
+        <div>
+          <h1>Decision Support</h1>
+          <p>AI recommendations, scenario analysis and trade-off evaluation</p>
+        </div>
+      </div>
+
+      <div class="section-title"><span class="icon">💡</span> AI Recommendations</div>
+      <div id="recommendations-list">
+        <div class="empty-state"><div class="empty-icon">💡</div><p>Run analysis to generate recommendations</p></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-title"><span class="icon">🎭</span> Scenarios &amp; Trade-offs</div>
+      <div class="grid-2" id="scenarios-grid">
+        <div class="card">
+          <div class="empty-state"><div class="empty-icon">🎭</div><p>No scenarios evaluated yet</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════ KNOWLEDGE PAGE ════════════════════ -->
+    <div class="page" id="page-knowledge">
+      <div class="topbar">
+        <div>
+          <h1>Knowledge Base</h1>
+          <p>Lessons learned and historical project insights</p>
+        </div>
+      </div>
+
+      <div class="input-panel">
+        <h3>🔍 Search Lessons Learned</h3>
+        <div class="form-row">
+          <div class="form-group" style="grid-column:1/-1">
+            <label>Search Query</label>
+            <div style="display:flex;gap:10px">
+              <input type="text" id="knowledge-query" placeholder="e.g. schedule delay mitigation, vendor risk, stakeholder engagement..." style="flex:1" onkeydown="if(event.key==='Enter')searchKnowledge()" />
+              <button class="btn btn-primary" onclick="searchKnowledge()">🔍 Search</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="knowledge-results">
+        <div class="section-title"><span class="icon">📚</span> All Lessons Learned</div>
+        <div id="knowledge-all-list"></div>
+      </div>
+    </div>
+
+    <!-- ════════════════════ ALERTS PAGE ════════════════════ -->
+    <div class="page" id="page-alerts">
+      <div class="topbar">
+        <div>
+          <h1>Alerts &amp; Monitoring</h1>
+          <p>Early warning system for risks, scope, and stakeholder issues</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-outline btn-sm" onclick="filterAlerts('all')">All</button>
+          <button class="btn btn-outline btn-sm" onclick="filterAlerts('critical')" style="color:var(--red)">Critical</button>
+          <button class="btn btn-outline btn-sm" onclick="filterAlerts('high')" style="color:var(--orange)">High</button>
+          <button class="btn btn-outline btn-sm" onclick="filterAlerts('medium')" style="color:var(--yellow)">Medium</button>
+        </div>
+      </div>
+      <div class="alert-list" id="alerts-list">
+        <div class="empty-state"><div class="empty-icon">🔔</div><p>No alerts — run project analysis to populate</p></div>
+      </div>
+    </div>
+
+    <!-- ════════════════════ ANALYZE PAGE ════════════════════ -->
+    <div class="page" id="page-analyze">
+      <div class="topbar">
+        <div>
+          <h1>Analyze Project</h1>
+          <p>Upload project documents to generate AI insights</p>
+        </div>
+      </div>
+
+      <div class="input-panel">
+        <h3>Project Details</h3>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Project ID</label>
+            <input type="text" id="proj-id" placeholder="e.g. P-001" value="P-001" />
+          </div>
+          <div class="form-group">
+            <label>Project Name</label>
+            <input type="text" id="proj-name" placeholder="e.g. Payments Modernization" value="Payments Modernization" />
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h3 style="font-size:15px;font-weight:700">Project Documents</h3>
+          <button class="btn btn-outline btn-sm" onclick="addDocEntry()">+ Add Document</button>
+        </div>
+        <div id="doc-entries"></div>
+
+        <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="analyze-btn" onclick="runAnalysis()">
+            <span>⚡ Run AI Analysis</span>
+          </button>
+          <button class="btn btn-outline" onclick="loadDemo()">📥 Load Demo Project</button>
+        </div>
+      </div>
+
+      <div class="loading-overlay" id="analyze-loading">
+        <div class="spinner" style="width:36px;height:36px;border-width:3px"></div>
+        <div>
+          <div style="font-size:16px;font-weight:600;margin-bottom:4px">Analyzing project data…</div>
+          <div style="font-size:13px;color:var(--muted)">Running NLP extraction, risk identification, scope planning and recommendation engine</div>
+        </div>
+      </div>
+
+      <div id="analyze-result" style="display:none">
+        <div class="card" style="border-color:var(--green)">
+          <div style="color:var(--green);font-size:16px;font-weight:700;margin-bottom:8px">✅ Analysis Complete</div>
+          <div id="analyze-summary" style="font-size:13px;color:var(--muted)"></div>
+          <button class="btn btn-primary mt-16" onclick="showPage('overview')">View Results →</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+// State
+// ══════════════════════════════════════
+let APP = { state: null, allAlerts: [] };
+let docCount = 0;
+
+// ══════════════════════════════════════
+// Navigation
+// ══════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(a => a.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelector(`[data-page="${name}"]`).classList.add('active');
+  if (name === 'knowledge' && !document.getElementById('knowledge-all-list').innerHTML.trim()) {
+    loadAllLessons();
+  }
+}
+
+// ══════════════════════════════════════
+// Toast
+// ══════════════════════════════════════
+function toast(msg, type='info') {
+  const t = document.getElementById('toast');
+  t.textContent = (type === 'error' ? '❌ ' : type === 'success' ? '✅ ' : 'ℹ️ ') + msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// ══════════════════════════════════════
+// Doc Entry Management
+// ══════════════════════════════════════
+function addDocEntry(defaultValues={}) {
+  docCount++;
+  const id = `doc-${docCount}`;
+  const div = document.createElement('div');
+  div.className = 'doc-entry';
+  div.id = id;
+  div.innerHTML = `
+    <div class="doc-header">
+      <span class="doc-title">Document ${docCount}</span>
+      <button class="remove-doc" onclick="document.getElementById('${id}').remove()">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Document ID</label>
+        <input type="text" class="doc-id" value="${defaultValues.doc_id || 'doc-' + docCount}" />
+      </div>
+      <div class="form-group">
+        <label>Type</label>
+        <select class="doc-type">
+          <option value="charter">Charter</option>
+          <option value="scope">Scope Document</option>
+          <option value="requirements">Requirements</option>
+          <option value="meeting_transcript">Meeting Transcript</option>
+          <option value="email">Email</option>
+          <option value="report">Report</option>
+          <option value="change_request">Change Request</option>
+          <option value="stakeholder_communication">Stakeholder Comms</option>
+          <option value="plain_text">Plain Text</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group" style="grid-column:1/-1">
+        <label>Source / Author</label>
+        <input type="text" class="doc-source" placeholder="e.g. Project Sponsor, PM, Team Lead" value="${defaultValues.source || ''}" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Document Content</label>
+      <textarea class="doc-text" placeholder="Paste document content here…">${defaultValues.text || ''}</textarea>
+    </div>
+  `;
+  if (defaultValues.doc_type) div.querySelector('.doc-type').value = defaultValues.doc_type;
+  document.getElementById('doc-entries').appendChild(div);
+}
+
+function collectDocs() {
+  return Array.from(document.querySelectorAll('.doc-entry')).map(el => ({
+    doc_id: el.querySelector('.doc-id').value.trim(),
+    doc_type: el.querySelector('.doc-type').value,
+    source: el.querySelector('.doc-source').value.trim() || 'Unknown',
+    text: el.querySelector('.doc-text').value.trim(),
+  })).filter(d => d.text.length > 0);
+}
+
+// ══════════════════════════════════════
+// Demo Data
+// ══════════════════════════════════════
+function loadDemo() {
+  document.getElementById('proj-id').value = 'P-2026-001';
+  document.getElementById('proj-name').value = 'Payments Modernization Platform';
+  document.getElementById('doc-entries').innerHTML = '';
+  docCount = 0;
+
+  addDocEntry({
+    doc_id: 'charter-001',
+    doc_type: 'charter',
+    source: 'CTO / Project Sponsor',
+    text: `Project Charter – Payments Modernization Platform
+
+Objectives: Modernize the core payment processing infrastructure to support real-time payments, reduce processing latency by 80%, and enable API-first third-party integrations. 
+Goal: Migrate from legacy monolith to cloud-native microservices architecture by Q3 2026.
+
+Deliverables: Payment API Gateway, Transaction Microservice, Fraud Detection Engine, Reporting Dashboard, Developer SDK.
+
+Milestones: Phase 1 – Architecture design complete by Q1 2026. Phase 2 – Core API launch by Q2 2026. Phase 3 – Full migration by Q3 2026.
+
+Stakeholders: CTO (project sponsor), Head of Engineering (delivery lead), Finance Director, Compliance Officer, External audit firm.
+
+Constraints: Budget capped at $2.4M. Must comply with PCI-DSS and GDPR. Legacy system must remain operational during migration.
+
+Assumptions: Cloud infrastructure (AWS) will be provisioned within 2 weeks of project start. 3rd-party payment provider APIs will remain stable.
+
+Resources: 2 senior architects, 6 backend engineers, 2 QA engineers, 1 scrum master, 1 DevOps engineer.`
+  });
+
+  addDocEntry({
+    doc_id: 'email-002',
+    doc_type: 'email',
+    source: 'Head of Engineering',
+    text: `From: Head of Engineering
+Subject: RE: Sprint 3 Retrospective Concerns
+
+Team,
+
+I'm frustrated with the pace of progress. We are already behind schedule on the Transaction Microservice — the integration with the legacy system is blocked and the team is overloaded.
+
+The QA engineers flagged a critical defect in the authentication layer that needs urgent attention. This is a significant technical risk if not resolved this week.
+
+Also, Finance Director has escalated concerns about the budget overrun projection — we are tracking at 115% of baseline spend.
+
+I strongly recommend we convene an emergency steering committee. This is a critical issue and requires immediate attention from the sponsor.
+
+Regards,
+Alex`
+  });
+
+  addDocEntry({
+    doc_id: 'email-003',
+    doc_type: 'stakeholder_communication',
+    source: 'Finance Director',
+    text: `Hi team,
+
+Following yesterday's review, I want to formally flag that the project is not aligned with the financial controls we agreed at kick-off.
+
+The budget overrun risk is now real. I am not happy with the current cost forecasting. We need tighter spend controls immediately.
+
+Also, I received a change request from the product team asking to add a new FX conversion feature. This was originally not in scope and I am concerned about scope creep.
+
+Can we also discuss whether the compliance certification milestone by Q2 is still achievable? The compliance officer has not been fully engaged and this is a compliance risk.`
+  });
+
+  addDocEntry({
+    doc_id: 'transcript-004',
+    doc_type: 'meeting_transcript',
+    source: 'Scrum Master',
+    text: `Sprint Planning – Week 14 Transcript
+
+PM: Let's go through this week's status. Alex, can you give us an update on the Transaction Microservice?
+
+Alex: We're still blocked on the database migration dependency. The vendor hasn't delivered the schema mapping toolkit. We're 2 weeks overdue on this. Schedule risk is high.
+
+PM: What's the impact on the Q3 milestone?
+
+Alex: If unresolved by next week, we'll slip Phase 2 by at least 3 weeks. That could cascade into Phase 3.
+
+QA Lead: I want to flag that we've found 14 defects in the authentication module. 3 are critical severity. We can't sign off UAT until they're resolved.
+
+PM: This is a technical risk. I'll escalate to the CTO today. 
+
+DevOps: Also — we're understaffed on infrastructure. We only have one DevOps engineer and the workload is unsustainable. We need at least one more resource assigned.
+
+PM: Noted. I'll raise the resource shortage with the steering committee.`
+  });
+
+  toast('Demo project loaded — click Analyze', 'success');
+}
+
+// ══════════════════════════════════════
+// Run Analysis
+// ══════════════════════════════════════
+async function runAnalysis() {
+  const projId = document.getElementById('proj-id').value.trim();
+  const projName = document.getElementById('proj-name').value.trim();
+  const docs = collectDocs();
+
+  if (!projId || !projName) { toast('Please enter project ID and name', 'error'); return; }
+  if (docs.length === 0) { toast('Add at least one document with content', 'error'); return; }
+
+  document.getElementById('analyze-loading').classList.add('show');
+  document.getElementById('analyze-result').style.display = 'none';
+  document.getElementById('analyze-btn').disabled = true;
+
+  try {
+    const resp = await fetch('/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: projId, project_name: projName, documents: docs }),
+    });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${resp.status}`);
+    }
+    const state = await resp.json();
+    APP.state = state;
+    APP.allAlerts = state.alerts || [];
+    populateAllDashboards(state);
+    document.getElementById('analyze-loading').classList.remove('show');
+    document.getElementById('analyze-result').style.display = 'block';
+    document.getElementById('analyze-summary').textContent =
+      `${(state.metadata?.doc_count || docs.length)} documents · ` +
+      `${state.risks?.length || 0} risks · ` +
+      `${state.alerts?.length || 0} alerts · ` +
+      `${state.recommendations?.length || 0} recommendations generated`;
+    toast('Analysis complete!', 'success');
+  } catch(e) {
+    document.getElementById('analyze-loading').classList.remove('show');
+    toast('Analysis failed: ' + e.message, 'error');
+    console.error(e);
+  } finally {
+    document.getElementById('analyze-btn').disabled = false;
+  }
+}
+
+// ══════════════════════════════════════
+// Populate Dashboards
+// ══════════════════════════════════════
+function populateAllDashboards(s) {
+  populateOverview(s);
+  populateRiskDashboard(s.risks || []);
+  populateScopeDashboard(s);
+  populateCommsDashboard(s);
+  populateDecisions(s);
+  populateAlerts(s.alerts || []);
+
+  document.getElementById('risk-badge').textContent = (s.risks || []).filter(r => ['critical','high'].includes(r.risk_level)).length;
+  document.getElementById('alert-badge').textContent = (s.alerts || []).length;
+  document.getElementById('ov-project-name').textContent = '— ' + (s.project_name || '');
+}
+
+// ── Overview ──
+function populateOverview(s) {
+  document.getElementById('ov-docs').textContent = s.metadata?.doc_count || s.ingested_docs?.length || 0;
+  document.getElementById('ov-risks').textContent = s.risks?.length || 0;
+  document.getElementById('ov-alerts').textContent = s.alerts?.length || 0;
+  document.getElementById('ov-recs').textContent = s.recommendations?.length || 0;
+
+  const info = s.extracted_info || {};
+  setList('ov-objectives', info.objectives, 'No objectives extracted');
+  setList('ov-deliverables', info.deliverables, 'No deliverables extracted');
+  setList('ov-milestones', info.milestones, 'No milestones extracted');
+
+  // Top risks
+  const riskEl = document.getElementById('ov-top-risks');
+  const topRisks = (s.risks || []).slice(0, 4);
+  if (topRisks.length === 0) { riskEl.innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><p>No risks identified</p></div>'; return; }
+  riskEl.innerHTML = topRisks.map(r => `
+    <div style="display:flex;justify-content:space-between;align-items:start;padding:8px 0;border-bottom:1px solid var(--border)">
+      <div>
+        <span style="font-size:13px;font-weight:600">${r.risk_id}</span>
+        <span style="font-size:12px;color:var(--muted);margin-left:8px">${r.category}</span>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">${r.description.substring(0,80)}…</div>
+      </div>
+      <span class="badge badge-${r.risk_level}">${r.risk_level}</span>
+    </div>
+  `).join('');
+
+  // Top alerts
+  const alertEl = document.getElementById('ov-top-alerts');
+  const topAlerts = (s.alerts || []).slice(0, 4);
+  if (topAlerts.length === 0) { alertEl.innerHTML = '<div class="empty-state"><div class="empty-icon">🔔</div><p>No alerts</p></div>'; return; }
+  alertEl.innerHTML = topAlerts.map(a => `
+    <div class="alert-item ${a.severity}" style="margin-bottom:8px;padding:10px 12px">
+      <div>
+        <div class="alert-title" style="font-size:13px">${a.title}</div>
+        <div class="alert-msg">${a.message.substring(0,90)}…</div>
+      </div>
+    </div>`).join('');
+}
+
+function setList(elId, arr, emptyMsg) {
+  const el = document.getElementById(elId);
+  if (!arr || arr.length === 0) { el.innerHTML = `<li class="text-muted">${emptyMsg}</li>`; return; }
+  el.innerHTML = arr.map(i => `<li>${i}</li>`).join('');
+}
+
+// ── Risks ──
+function populateRiskDashboard(risks) {
+  renderHeatmap(risks);
+  renderRiskTable(risks);
+
+  // Summary counts
+  const counts = { critical:0, high:0, medium:0, low:0 };
+  risks.forEach(r => counts[r.risk_level] = (counts[r.risk_level]||0) + 1);
+  document.getElementById('risk-summary-counts').innerHTML = Object.entries(counts).map(([k,v]) => `
+    <div class="card" style="padding:12px;text-align:center">
+      <div class="sub" style="text-transform:capitalize">${k}</div>
+      <div class="stat-value" style="font-size:24px" class="badge-${k}">${v}</div>
+    </div>`).join('');
+
+  // Level bars
+  const total = Math.max(1, risks.length);
+  document.getElementById('risk-level-bars').innerHTML = Object.entries(counts).map(([k,v]) => `
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span style="text-transform:capitalize;font-weight:600">${k}</span>
+        <span class="text-muted">${v} risk${v!==1?'s':''}</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${(v/total*100).toFixed(0)}%;background:${{'critical':'var(--red)','high':'var(--orange)','medium':'var(--yellow)','low':'var(--green)'}[k]}"></div>
+      </div>
+    </div>`).join('');
+}
+
+function renderHeatmap(risks) {
+  const grid = document.getElementById('heatmap-grid');
+  // Build 5x5 grid (impact rows 4→0 top→bottom, prob cols 0→4)
+  const cells = {};
+  risks.forEach(r => {
+    const x = Math.min(4, Math.round(r.probability * 4));
+    const y = Math.min(4, Math.round(r.impact * 4));
+    const key = `${x},${y}`;
+    if (!cells[key]) cells[key] = [];
+    cells[key].push(r.risk_id);
+  });
+
+  const colors = [
+    ['#1a2e1a','#1a3520','#1e3b1e','#2e4d1e','#3d5c1e'], // row 0 (low impact)
+    ['#1e2a1a','#2d3d1e','#3d5c1e','#5c7a1e','#7a9c1e'],
+    ['#2a2010','#3d3310','#5c5010','#7a6e10','#9c8c10'],
+    ['#2e1a0a','#4d2e0a','#6b3e0a','#8c5a0a','#b37a0a'],
+    ['#2e0a0a','#4d1010','#7a1a1a','#9c2020','#c42828'], // row 4 (high impact)
+  ];
+
+  let html = '<div class="hm-label"></div>';
+  for (let p = 0; p <= 4; p++) html += `<div class="hm-label">${['Very Low','Low','Med','High','Near Certain'][p]}</div>`;
+
+  for (let imp = 4; imp >= 0; imp--) {
+    html += `<div class="hm-label" style="writing-mode:vertical-lr;transform:rotate(180deg);font-size:9px">${['Very Low','Low','Med','High','Critical'][imp]}</div>`;
+    for (let prob = 0; prob <= 4; prob++) {
+      const key = `${prob},${imp}`;
+      const risksHere = cells[key] || [];
+      const dotHtml = risksHere.slice(0,3).map(id => `<div class="hm-dot" title="${id}">${id.replace('R-','')}</div>`).join('');
+      html += `<div class="hm-cell" style="background:${colors[imp][prob]};flex-wrap:wrap;gap:2px">${dotHtml}${risksHere.length>3?`<div class="hm-dot">+${risksHere.length-3}</div>`:''}</div>`;
+    }
+  }
+
+  html += '<div class="hm-label"></div>';
+  for (let p=0;p<=4;p++) html += `<div class="hm-label">P${p}</div>`;
+  grid.innerHTML = html;
+
+  document.getElementById('heatmap-legend').innerHTML = risks.map(r =>
+    `<span class="hm-dot" style="display:inline-flex;background:var(--card);color:var(--text);border:1px solid var(--border);margin:2px 4px;width:auto;padding:2px 6px;border-radius:4px;font-size:10px">${r.risk_id} — ${r.category}</span>`
+  ).join('');
+}
+
+function renderRiskTable(risks) {
+  const tbody = document.getElementById('risk-table-body');
+  if (!risks.length) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:32px">No risks identified</td></tr>';
+    return;
+  }
+  tbody.innerHTML = risks.map((r, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td style="font-weight:700;font-family:monospace">${r.risk_id}</td>
+      <td><span class="pill">${r.category}</span></td>
+      <td style="max-width:240px;line-height:1.5">${r.description}</td>
+      <td><div style="display:flex;align-items:center;gap:6px"><div class="bar-track" style="width:50px"><div class="bar-fill" style="width:${(r.probability*100).toFixed(0)}%;background:var(--yellow)"></div></div>${(r.probability*100).toFixed(0)}%</div></td>
+      <td><div style="display:flex;align-items:center;gap:6px"><div class="bar-track" style="width:50px"><div class="bar-fill" style="width:${(r.impact*100).toFixed(0)}%;background:var(--orange)"></div></div>${(r.impact*100).toFixed(0)}%</div></td>
+      <td><strong>${r.severity_score.toFixed(3)}</strong></td>
+      <td><span class="badge badge-${r.risk_level}">${r.risk_level}</span></td>
+      <td style="max-width:220px;font-size:12px;color:var(--muted)">${(r.mitigation_strategies||[]).slice(0,1).join('')}</td>
+    </tr>`).join('');
+}
+
+// ── Scope ──
+function populateScopeDashboard(s) {
+  const ss = s.scope_statement;
+  const el = document.getElementById('scope-statement-content');
+  if (!ss) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">📝</div><p>No scope statement generated</p></div>'; }
+  else {
+    el.innerHTML = `
+      <div class="scope-section"><div class="scope-label">Project Justification</div><div class="scope-text">${ss.project_justification}</div></div>
+      <div class="scope-section"><div class="scope-label">Scope Description</div><div class="scope-text">${ss.product_scope_description}</div></div>
+      <div class="scope-section"><div class="scope-label">Deliverables</div><ul class="scope-list">${(ss.project_deliverables||[]).map(d=>`<li>${d}</li>`).join('')}</ul></div>
+      <div class="scope-section"><div class="scope-label">In-Scope Boundary</div><div class="scope-text">${ss.project_boundaries}</div></div>
+      <div class="scope-section"><div class="scope-label">Out of Scope</div><ul class="scope-list">${(ss.out_of_scope||[]).map(d=>`<li>${d}</li>`).join('')}</ul></div>
+      <div class="scope-section"><div class="scope-label">Assumptions</div><ul class="scope-list">${(ss.assumptions||[]).map(d=>`<li>${d}</li>`).join('')}</ul></div>
+      <div class="scope-section"><div class="scope-label">Constraints</div><ul class="scope-list">${(ss.constraints||[]).map(d=>`<li>${d}</li>`).join('')}</ul></div>
+      <div class="scope-section"><div class="scope-label">Acceptance Criteria</div><ul class="scope-list">${(ss.acceptance_criteria||[]).map(d=>`<li>${d}</li>`).join('')}</ul></div>`;
+  }
+
+  // Scope changes
+  const scEl = document.getElementById('scope-changes');
+  const signals = s.scope_change_signals || [];
+  if (!signals.length) { scEl.innerHTML = '<div class="text-muted" style="font-size:13px;padding:8px 0">✅ No scope change signals detected</div>'; }
+  else {
+    scEl.innerHTML = signals.map(sc => `
+      <div class="alert-item ${sc.severity}" style="margin-bottom:8px">
+        <div class="alert-icon">🚦</div>
+        <div>
+          <div class="alert-title">${sc.description}</div>
+          <div class="alert-msg">"${sc.detected_text.substring(0,100)}…"</div>
+          <div class="alert-action">→ ${sc.recommended_action}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  // WBS
+  const wbsEl = document.getElementById('wbs-content');
+  const wbs = s.wbs || [];
+  if (!wbs.length) { wbsEl.innerHTML = '<div class="empty-state"><div class="empty-icon">🌲</div><p>No WBS generated</p></div>'; return; }
+  wbsEl.innerHTML = '<div class="wbs-tree">' + wbs.map(n => `
+    <div class="wbs-node level-${Math.min(2, n.level)}">
+      <span class="wbs-id">${n.id}</span>
+      <span>${n.name}</span>
+      ${n.description ? `<span style="font-size:11px;color:var(--muted);margin-left:8px">${n.description}</span>` : ''}
+      ${n.estimated_effort ? `<span class="wbs-effort">${n.estimated_effort}</span>` : ''}
+    </div>`).join('') + '</div>';
+}
+
+// ── Comms ──
+function populateCommsDashboard(s) {
+  const sigEl = document.getElementById('comm-signals');
+  const sigs = s.communication_signals || [];
+  if (!sigs.length) { sigEl.innerHTML = '<div class="empty-state"><div class="empty-icon">📡</div><p>No communication signals detected</p></div>'; }
+  else {
+    sigEl.innerHTML = sigs.map(sig => `
+      <div class="alert-item ${sig.severity || 'medium'}" style="margin-bottom:8px">
+        <div class="alert-icon">📡</div>
+        <div>
+          <div class="alert-title"><span class="pill">${sig.signal_type}</span> ${sig.message}</div>
+          <div class="alert-msg">Source: ${sig.source_doc_id} · Keywords: ${(sig.detected_keywords||[]).join(', ') || 'N/A'}</div>
+          <div class="alert-action">→ ${sig.recommended_action || ''}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  // Stakeholders
+  const stEl = document.getElementById('stakeholder-cards');
+  const insights = s.stakeholder_insights || [];
+  if (!insights.length) { stEl.innerHTML = '<div class="card"><div class="empty-state"><div class="empty-icon">👥</div><p>No stakeholder data</p></div></div>'; return; }
+  stEl.innerHTML = insights.map(si => {
+    const sentimentPct = ((si.sentiment_score + 1) / 2 * 100).toFixed(0);
+    const barColor = si.sentiment === 'positive' ? 'var(--green)' : si.sentiment === 'negative' ? 'var(--red)' : 'var(--yellow)';
+    return `
+    <div class="stakeholder-card">
+      <div class="stakeholder-name">👤 ${si.stakeholder}</div>
+      <div class="stakeholder-meta">
+        <span class="badge badge-${si.sentiment}">${si.sentiment}</span>
+        <span class="badge" style="background:rgba(91,127,253,.15);color:var(--accent)">${si.influence_level} influence</span>
+        <span class="badge" style="background:rgba(46,51,80,.8);color:var(--muted)">${si.engagement_level}</span>
+      </div>
+      <div class="stakeholder-row"><span class="label">Communication Frequency</span><span>${si.communication_frequency}</span></div>
+      <div class="stakeholder-row"><span class="label">Sentiment Score</span><span style="color:${barColor}">${si.sentiment_score > 0 ? '+' : ''}${si.sentiment_score.toFixed(2)}</span></div>
+      ${si.key_concerns.length ? `<div class="stakeholder-row"><span class="label">Key Concerns</span><span style="font-size:11px">${si.key_concerns.slice(0,3).join(', ')}</span></div>` : ''}
+      <div class="sentiment-bar">
+        <div class="sentiment-fill" style="width:${sentimentPct}%;background:${barColor}"></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px">${si.notes}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Decisions ──
+function populateDecisions(s) {
+  const recs = s.recommendations || [];
+  const recEl = document.getElementById('recommendations-list');
+  if (!recs.length) { recEl.innerHTML = '<div class="empty-state"><div class="empty-icon">💡</div><p>No recommendations available</p></div>'; }
+  else {
+    recEl.innerHTML = recs.map((r, i) => `
+      <div class="rec-card">
+        <div class="rec-header">
+          <div class="rec-number">${i+1}</div>
+          <div>
+            <div class="rec-title">${r.recommendation}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">${r.recommendation_id} · Risks: ${(r.risk_ids||[]).join(', ') || 'general'}</div>
+          </div>
+          <div class="rec-priority"><span class="badge badge-${r.priority === 'critical' ? 'critical' : r.priority === 'high' ? 'high' : r.priority === 'medium' ? 'medium' : 'low'}">${r.priority}</span></div>
+        </div>
+        <div class="rec-section">Rationale</div>
+        <div class="rec-body">${r.rationale}</div>
+        <div class="rec-section mt-8">Expected Impact</div>
+        <div class="rec-body">${r.expected_impact}</div>
+        ${r.trade_offs?.length ? `<div class="rec-section mt-8">Trade-offs</div><ul class="scope-list">${r.trade_offs.map(t=>`<li>${t}</li>`).join('')}</ul>` : ''}
+        ${r.alternatives?.length ? `<div class="rec-section mt-8">Alternatives</div><ul class="scope-list">${r.alternatives.map(a=>`<li>${a}</li>`).join('')}</ul>` : ''}
+        <div class="rec-meta">
+          <div class="rec-meta-item">Confidence <span class="confidence-bar"><span class="confidence-fill" style="width:${(r.confidence*100).toFixed(0)}%"></span></span> <strong>${(r.confidence*100).toFixed(0)}%</strong></div>
+        </div>
+      </div>`).join('');
+  }
+
+  const scenarios = s.scenarios || [];
+  const scEl = document.getElementById('scenarios-grid');
+  if (!scenarios.length) { scEl.innerHTML = '<div class="card"><div class="empty-state"><div class="empty-icon">🎭</div><p>No scenarios evaluated</p></div></div>'; return; }
+  scEl.innerHTML = scenarios.map(sc => `
+    <div class="scenario-card">
+      <div class="scenario-title">🎭 ${sc.scenario}</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.6">${sc.description}</div>
+      <div class="scenario-bars">
+        <div class="scenario-bar-item">
+          <label>Probability</label>
+          <div class="bar-track"><div class="bar-fill" style="width:${(sc.probability*100).toFixed(0)}%;background:var(--yellow)"></div></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px">${(sc.probability*100).toFixed(0)}%</div>
+        </div>
+        <div class="scenario-bar-item">
+          <label>Impact</label>
+          <div class="bar-track"><div class="bar-fill" style="width:${(sc.impact_score*100).toFixed(0)}%;background:var(--red)"></div></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px">${(sc.impact_score*100).toFixed(0)}%</div>
+        </div>
+      </div>
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);margin-bottom:4px">Recommended Response</div>
+      <div style="font-size:13px;line-height:1.6">${sc.recommended_response}</div>
+      ${sc.affected_risks?.length ? `<div style="margin-top:8px">${sc.affected_risks.map(r=>`<span class="pill">${r}</span>`).join('')}</div>` : ''}
+    </div>`).join('');
+}
+
+// ── Alerts ──
+function populateAlerts(alerts) {
+  APP.allAlerts = alerts;
+  filterAlerts('all');
+}
+
+function filterAlerts(sev) {
+  const el = document.getElementById('alerts-list');
+  const alerts = sev === 'all' ? APP.allAlerts : APP.allAlerts.filter(a => a.severity === sev);
+  if (!alerts.length) { el.innerHTML = `<div class="empty-state"><div class="empty-icon">🔔</div><p>No ${sev === 'all' ? '' : sev+' '}alerts</p></div>`; return; }
+  const icons = { critical:'🚨', high:'⚠️', medium:'📋', low:'ℹ️' };
+  el.innerHTML = alerts.map(a => `
+    <div class="alert-item ${a.severity}">
+      <div class="alert-icon">${icons[a.severity]||'📋'}</div>
+      <div style="flex:1">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="alert-title">${a.title}</div>
+          <span class="badge badge-${a.severity}">${a.severity}</span>
+          <span class="badge" style="background:rgba(91,127,253,.12);color:var(--accent)">${a.category}</span>
+        </div>
+        <div class="alert-msg">${a.message}</div>
+        ${a.recommended_action ? `<div class="alert-action">→ ${a.recommended_action}</div>` : ''}
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">Source: ${a.source} · ${a.alert_id}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Knowledge ──
+async function loadAllLessons() {
+  try {
+    const resp = await fetch('/knowledge/lessons');
+    const data = await resp.json();
+    renderKnowledgeResults(data.lessons || [], document.getElementById('knowledge-all-list'));
+  } catch(e) { console.error('Knowledge load failed', e); }
+}
+
+async function searchKnowledge() {
+  const q = document.getElementById('knowledge-query').value.trim();
+  if (!q) return;
+  const el = document.getElementById('knowledge-results');
+  el.innerHTML = '<div style="padding:20px;text-align:center"><div class="spinner"></div></div>';
+  try {
+    const resp = await fetch(`/knowledge/search?q=${encodeURIComponent(q)}&top_k=8`);
+    const data = await resp.json();
+    el.innerHTML = `<div class="section-title"><span class="icon">🔍</span> Search Results for "${q}" <small>${data.results?.length || 0} found</small></div>`;
+    const listEl = document.createElement('div');
+    el.appendChild(listEl);
+    renderKnowledgeResults(data.results || [], listEl);
+  } catch(e) {
+    el.innerHTML = '<div class="text-red">Search failed</div>';
+  }
+}
+
+function renderKnowledgeResults(lessons, container) {
+  if (!lessons.length) { container.innerHTML = '<div class="empty-state"><div class="empty-icon">📚</div><p>No lessons found</p></div>'; return; }
+  container.innerHTML = lessons.map(l => `
+    <div class="knowledge-result">
+      <div class="kr-header">
+        <span class="badge" style="background:rgba(91,127,253,.15);color:var(--accent);font-size:10px">${l.lesson_id || ''}</span>
+        ${l.relevance_score !== undefined ? `<span class="kr-score">Relevance: ${(l.relevance_score*100).toFixed(0)}%</span>` : ''}
+        <span class="kr-title">${l.title}</span>
+      </div>
+      <div class="kr-desc">${l.description}</div>
+      ${l.outcome ? `<div style="margin-top:6px;font-size:12px"><span style="color:var(--green);font-weight:600">Outcome:</span> ${l.outcome}</div>` : ''}
+      <div class="kr-tags">${(l.tags||[]).map(t=>`<span class="kr-tag">${t}</span>`).join('')}</div>
+    </div>`).join('');
+}
+
+// ══════════════════════════════════════
+// Init
+// ══════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  // Add first empty doc entry on the Analyze page
+  addDocEntry();
+});
+</script>
+</body>
+</html>
