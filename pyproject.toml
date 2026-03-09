@@ -1,0 +1,30 @@
+[project]
+name = "ai-project-management-copilot"
+version = "0.1.0"
+description = "AI-powered Project Management Copilot"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+api = [
+  "fastapi>=0.110.0",
+  "pydantic>=2.6.0",
+  "uvicorn>=0.28.0",
+]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
